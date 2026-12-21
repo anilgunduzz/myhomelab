@@ -1,56 +1,107 @@
-# 🏡 Smart Home — Work in Progress
+# 🏡 Smart Home
 
-> 🚧 **Under construction.** This is an early-stage effort, documented here as a running log of intent, hardware, and progress rather than a finished write-up. It will be filled in properly (configs, diagrams, working automations) as the project matures.
+> ✅ **The roller blinds work.** Five shutters and one guillotine glass balcony are controlled from Home Assistant through a small ESP32-C6 + CC1101 bridge. The rest of the [longer-term plan](#-longer-term-vision) is still ahead.
 
 ## 🎯 Goal
 
-Integrate RF-controlled roller blinds (Mosel-brand motors) into Home Assistant, so they can be automated alongside the rest of the smart-home stack described in [`docker/`](../docker) — scheduled by time of day, sunlight, or presence, rather than only operated from their original RF remote.
+Control Mosel-brand RF motors from Home Assistant instead of six separate remotes, locally and without a vendor hub or cloud.
 
-## 🔩 Hardware in Use
+## 🔩 Hardware
 
-| Component | Purpose |
+| Component | Role |
 |---|---|
-| Sonoff RF Bridge R2 (flashed with Portisch firmware) | Captures raw RF codes from the existing blind remotes |
-| CC1101 + ESP8266, via ESPHome | Intended long-term RF transceiver — capture and (eventually) transmit |
-| Mosel roller blind motors | The actual devices being controlled, driven by their stock 433 MHz RF remotes today |
+| Seeed XIAO ESP32-C6 | Runs ESPHome, connects to Home Assistant over Wi-Fi |
+| CC1101 (433 MHz) with external antenna | Sends and receives the RF commands |
+| Mosel motors: 5 shutters, 1 guillotine glass balcony | The devices being controlled |
 
-## 🗺️ Current Status
+**Used along the way and retired:** a Sonoff RF Bridge R2 (Tasmota, custom RF firmware) and an ESP8266 NodeMCU, which was the prototype for the current bridge.
+
+## 🗺️ How It Fits Together
 
 ```mermaid
 flowchart LR
-    A[✅ RF code capture<br/>Sonoff RF Bridge<br/>Portisch firmware] --> B[🔧 CC1101 capture<br/>via ESPHome<br/>working]
-    B --> C[🚧 CC1101 transmit<br/>not yet verified]
-    C --> D[⬜ Home Assistant<br/>cover entity]
-    D --> E[⬜ Automations<br/>schedule / sunlight]
-
-    style A fill:#2ecc71,color:#000
-    style B fill:#2ecc71,color:#000
-    style C fill:#f39c12,color:#000
-    style D fill:#555,color:#fff
-    style E fill:#555,color:#fff
+    HA[🏡 Home Assistant] <-->|ESPHome API<br/>Wi-Fi| X[🔧 XIAO ESP32-C6<br/>ESPHome]
+    X <-->|SPI + GDO0 / GDO2| C[📡 CC1101]
+    C -->|433.92 MHz OOK| M[🪟 5 shutters<br/>1 glass balcony]
+    R[🎛️ Original remotes] -->|433.92 MHz OOK| M
+    R -.->|learning a remote| C
 ```
 
-- ✅ **RF capture working** — raw codes from the Mosel remotes have been successfully captured using the Sonoff RF Bridge running Portisch's custom firmware, which exposes the underlying RF codes rather than the stock firmware's cloud-only B0/B1 format.
-- ✅ **CC1101 capture via ESPHome working** — the CC1101 module can also receive and decode the same signals.
-- 🚧 **CC1101 transmit not yet verified** — sending the captured codes back out to actually move a blind hasn't been confirmed working yet. This is the current blocker.
-- ⬜ **Home Assistant integration** — not started. Once transmit is reliable, the next step is exposing the blinds as `cover` entities.
-- ⬜ **Automations** — scheduling, sunlight-based control, presence-based control. Depends on everything above.
+The original remotes keep working. ESPHome configuration: [`esphome/mosel-bridge.example.yaml`](./esphome/mosel-bridge.example.yaml).
+
+## 🔍 From "Captured" to "Working"
+
+Capturing the signals was easy. Sending them back did nothing, or worked only sometimes. These were the steps that solved it.
+
+### 1. The protocol: Dooya, fixed code
+
+The pulse timings match the **Dooya** protocol, which ESPHome supports natively. There is no rolling code. Each frame is 40 bits:
+
+| Field | Bits | Meaning |
+|---|---|---|
+| ID | 24 | The remote |
+| Channel | 8 | Channel selected on the remote |
+| Button | 4 | 1 = up, 3 = down, 5 = stop |
+| Check | 4 | Changes between the two frame groups, see step 3 |
+
+### 2. Why the replayed codes did nothing
+
+A Dooya frame starts with a header pulse of about 4.85 ms. The receiver was set to `idle: 4ms`, so it treated that pulse as the end of a signal and cut it off. Every captured code was missing its beginning, and the motor had no reason to react.
+
+**Fix:** `idle: 6ms`, which is longer than the header (4.85 ms) and shorter than the gap between frames (about 7.8 ms). Sending with `transmit_dooya` instead of replaying raw pulses then produces a complete frame every time.
+
+### 3. Copying what the remote really does
+
+Listening with the corrected receiver showed that up and down are two groups of frames:
+
+| Button | Sent by the remote |
+|---|---|
+| Up | 6 × button 1 / check 1, then 6 × button 1 / check 14 |
+| Down | 6 × button 3 / check 3, then 6 × button 3 / check 12 |
+| Stop | 6 × button 5 / check 5 |
+
+The bridge sends the same sequence.
+
+### 4. Measuring instead of guessing
+
+The same test was run on both transmitters: eight alternating down/up commands, 5.5 seconds apart. If no command is lost, the blind moves eight times.
+
+| Transmitter | Movements out of 8 |
+|---|---|
+| Sonoff RF Bridge, first frame group only | 4 |
+| Sonoff RF Bridge, both frame groups | 2 |
+| **CC1101 + ESP8266** | **8** |
+
+The CC1101 result was checked on a video recording. The Sonoff's RF chip acknowledged every command, so the losses came after that point. The exact cause was not investigated further, because the CC1101 solved the problem.
+
+### 5. Moving to the XIAO ESP32-C6
+
+Smaller, USB-C, and a newer chip. Two settings mattered:
+
+| Problem | Cause | Fix | Result |
+|---|---|---|---|
+| Wi-Fi at −91 dBm, connection dropping | The board's antenna switch is off until GPIO3 is driven low | Drive GPIO3 low at boot, then place the board closer to the access point | −63 dBm |
+| Commands delayed by up to 200 ms | Wi-Fi power saving | `power_save_mode: none` | Median ping 114 ms → 2 ms |
+
+One wiring rule applies to every CC1101 project: **the chip accepts transmit data only on GDO0**. GDO2 can only be used for receiving.
+
+## ⚠️ Safety Choices
+
+The motors have no obstacle detection, and one of them moves a heavy glass panel.
+
+- **Manual control only.** No schedules, no automations, no "close all". Someone presses a button while looking at the blind.
+- **Stop has priority.** It does not wait behind queued movements, and it cancels any movement that has not been sent yet.
+- **One-way radio.** The motors do not report back, so Home Assistant shows the last command, not a measured position.
 
 ## 🌐 The Platform Underneath
 
-Two pieces the roadmap below depends on are already in place:
+- **An isolated IoT network** is available for smart devices. Design: [`network/iot-segmentation.md`](../network/iot-segmentation.md).
+- **A Matter controller** runs next to Home Assistant, so Matter devices can be added and controlled locally. Details: [`docker/README.md`](../docker/README.md#-matter-server).
 
-- **An isolated IoT network.** Smart devices join their own VLAN, where they can reach the internet and a few router services but nothing on the main LAN. Home Assistant runs on the router and can reach them directly. Design: [`network/iot-segmentation.md`](../network/iot-segmentation.md).
-- **A Matter controller.** It runs as a container next to Home Assistant, so Matter devices can be added and controlled locally, without a vendor hub. Details: [`docker/README.md`](../docker/README.md#-matter-server).
+## 📋 Possible Next Steps
 
-New devices should join the IoT network from the start. Moving them later means pairing them again.
-
-## 📋 Planned Next Steps
-
-1. **Get reliable RF transmit working** from the CC1101/ESPHome side — likely a matter of matching timing and modulation parameters to what the remotes actually send, rather than replaying captured bytes verbatim. *Benefit:* this is the gate everything else depends on; until it works, the blinds remain manual-only.
-2. **Expose blind control as a proper ESPHome `cover` component** rather than one-off RF replay scripts. *Benefit:* Home Assistant then treats the blinds as first-class devices with position state, so they work in the dashboard, in voice assistants, and in automations without custom glue for each.
-3. **Build the actual automations** — close at sunset, open at sunrise, close when outdoor temperature is high. *Benefit:* the practical payoff — reduced solar heat gain in summer (and therefore lower cooling load) and blinds that no longer need to be operated manually twice a day.
-4. **Document the full capture → decode → replay pipeline** once it's stable. *Benefit:* the same pipeline applies to any 433 MHz device, so writing it up once makes every future RF integration a repeat of a known process rather than a fresh investigation.
+1. **Position by travel time.** Measuring how long each blind takes to open and close would allow "half open" from the dashboard.
+2. **Reuse the pipeline.** Listen, decode, reproduce, count the misses: the same steps apply to any other fixed-code 433 MHz device.
 
 ## 🎓 Why Do This At All
 
@@ -58,18 +109,18 @@ The blinds could be replaced with off-the-shelf smart motors. Building an RF bri
 
 ## 🔭 Longer-Term Vision
 
-The roller blind work above is the first piece of a broader plan for the space. Once it's stable, the intended scope expands to:
+The blinds are the first piece of a broader plan for the space. The intended scope:
 
 | Area | Goal |
 |---|---|
 | 💡 Light switches & outlets | Retrofit smart switches/outlets so lighting and plugged devices are controllable and automatable, not just the blinds |
-| 🚶 Presence sensors | Occupancy-based automation — lighting and blinds reacting to whether a room is actually in use, rather than on a fixed schedule alone |
+| 🚶 Presence sensors | Occupancy-based automation — lighting reacting to whether a room is actually in use, rather than on a fixed schedule alone |
 | 💧 Water leak sensors | Early detection near appliances/plumbing most likely to fail, with an alert path independent of whether anyone is home |
 | 🚪 Door/window sensors | Contact sensors feeding both security automations (e.g. don't run the AC with a window open) and basic intrusion awareness |
 | 📷 Privacy-conscious cameras | Camera coverage limited to points of interest (entryways, common areas), deliberately excluding private spaces — placement and field of view chosen for security value without turning the home into a surveillance environment |
 
-None of this is built yet — it's included here to be transparent about direction, and because the roller blind pipeline (RF handling, ESPHome device management, Home Assistant integration patterns) is meant to be the reusable foundation the rest of this is built on top of, rather than a one-off.
+None of this is built yet. It is listed here to be transparent about direction.
 
-## 🛠️ Stack (so far)
+## 🛠️ Stack
 
-`ESPHome` `CC1101` `ESP8266` `Sonoff RF Bridge R2` `Portisch firmware` `Matter` `Home Assistant` (cover entity planned)
+`ESPHome` `CC1101` `ESP32-C6` `Dooya RF protocol` `Home Assistant` `Matter`

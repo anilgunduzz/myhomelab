@@ -27,7 +27,7 @@ Every section answers three questions: **what** was built, **why** that approach
 | 📦 Container Management | Docker + WUD | ✅ Active | Update visibility across the stack without surrendering control to unattended auto-updates |
 | 🎬 Media | Jellyfin + qBittorrent + Kiwix | ✅ Active | Local media and offline reference material, started only when their disk is really there |
 | 🏡 Home Automation | Home Assistant + ESPHome | 🔧 In progress | Platform is running; device integrations are still being built out |
-| 📡 RF Integration | CC1101 + ESP8266 | 🔧 In progress | RF capture working; transmit path not yet verified |
+| 📡 RF Integration | CC1101 + ESP32-C6 | ✅ Working | Five shutters and a glass balcony controlled locally from Home Assistant |
 | 💻 Workstation | CachyOS + KDE | 🔧 In progress | Daily driver running; Secure Boot and snapshot automation still open |
 | 📺 Living-room TV | Android TV 8 + cleanyourtv | ✅ Active | Telemetry and ad services disabled (not uninstalled), offline home screen, every step reversible |
 
@@ -64,7 +64,7 @@ flowchart TD
     DOCKER --> MEDIA["🎬 Media stack<br/>Jellyfin · qBittorrent · Kiwix"]
     HA --> MAT["🔗 Matter server"]
     HA --> ESP["💡ESPHome Devices"]
-    ESP --> RF["📡 CC1101 + ESP8266<br/>RF bridge"]
+    ESP --> RF["📡 CC1101 + ESP32-C6<br/>RF bridge"]
 
     R6S --> AX6S["📶 AX6S<br/>Openwrt Wi-Fi AP"]
     AX6S --> SW1["⚙️ 1G Unmanaged Switch"]
@@ -125,7 +125,7 @@ ARM isn't free of downsides, and this project ran into them:
 |:---|:---:|---|
 | 🌐&nbsp;[`network/`](./network) | ✅&nbsp;Complete | The router: WAN termination, the layered DNS chain and why each layer exists, firewall zone design, QoS, kernel and boot&#8209;time tuning, and monitoring — with the reasoning and the measurable outcome for each decision. Separate pages on [replacing the ONT](./network/ont-replacement.md), [IoT segmentation](./network/iot-segmentation.md), [CPU affinity](./network/cpu-affinity.md) and [maintenance](./network/maintenance.md). |
 | 📦&nbsp;[`docker/`](./docker) | ✅&nbsp;Complete | The container stack (Home Assistant, MQTT, ESPHome, Matter, WUD), why host networking was chosen, the deliberate "notify, don't auto&#8209;update" policy — plus an honest backlog of known gaps. The [media stack](./docker/media-stack.md) has its own page. |
-| 🏡&nbsp;[`smart‑home/`](./smart-home) | 🚧&nbsp;In&nbsp;progress | RF&#8209;controlled roller blind automation: current progress, what's blocking, and the broader sensor/automation roadmap it's meant to be the foundation for. |
+| 🏡&nbsp;[`smart‑home/`](./smart-home) | ✅&nbsp;Blinds&nbsp;done | RF&#8209;controlled roller blinds in Home Assistant: how the protocol was decoded, why the first replays failed, and the sensor roadmap that comes next. |
 | 📺&nbsp;[`tv/`](./tv) | ✅&nbsp;Complete | Debloating a 2016 Philips Android TV with [cleanyourtv](https://github.com/Gathin23/cleanyourtv): what was disabled and the evidence for each, what was deliberately kept, the safety process, and what it cost versus delivered. |
 | 🖥️&nbsp;[`workstation/`](./workstation) | 🚧&nbsp;In&nbsp;progress | CachyOS + KDE daily driver: why each component was chosen, and the open items (Secure Boot, snapshot automation) still to be closed. |
 

@@ -1,0 +1,161 @@
+# Mosel (Dooya protocol) RF bridge: Seeed XIAO ESP32-C6 + CC1101
+#
+# Wiring (CC1101 -> XIAO):
+#   VCC -> 3V3 (not 5V), GND -> GND, CSN -> D2, SCK -> D8, MISO -> D9, MOSI -> D10
+#   GDO0 -> D3 (transmit; the CC1101 accepts transmit data only on GDO0)
+#   GDO2 -> D4 (receive)
+#
+# The remote ids below are placeholders. The protocol has no rolling code, so a real id is
+# all it takes to move the blind: keep yours private. To find them, flash this file, open
+# the log and press "stop" on each remote:
+#   Received Dooya: id=0x00ABCDEF, channel=5, button=5, check=5
+
+substitutions:
+  channel: "5"
+  id_shutter: "0x000001"
+  id_glass: "0x000002"
+  tx_repeats: "6"        # the remote sends every frame 6 times
+  tx_wait: "7500us"
+
+esphome:
+  name: mosel-bridge
+  friendly_name: Mosel Bridge
+  min_version: 2026.12.0
+  on_boot:
+    priority: -10
+    then:
+      - cc1101.begin_rx
+  # Every blind appears as its own device, in its own room
+  areas:
+    - {id: gaming_room, name: "Gaming Room"}
+    - {id: kitchen, name: "Kitchen"}
+  devices:
+    - {id: dev_shutter, name: "Middle Shutter", area_id: gaming_room, relation: via}
+    - {id: dev_glass, name: "Glass Balcony", area_id: kitchen, relation: via}
+
+esp32:
+  variant: esp32c6
+  framework:
+    type: esp-idf
+
+logger:
+api:
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none  # mains powered; power saving added up to 200 ms per command
+
+# XIAO C6 antenna switch: without GPIO3 low the Wi-Fi antenna is not connected.
+# Both outputs start low, before Wi-Fi comes up. GPIO14 low selects the built-in antenna.
+output:
+  - platform: gpio
+    id: antenna_switch
+    pin: GPIO3
+  - platform: gpio
+    id: antenna_select
+    pin: GPIO14
+
+spi:
+  clk_pin: GPIO19        # D8
+  miso_pin: GPIO20       # D9
+  mosi_pin: GPIO18       # D10
+
+cc1101:
+  cs_pin: GPIO2          # D2
+  frequency: 433.92MHz
+  modulation_type: ASK/OOK
+  output_power: 10
+
+remote_transmitter:
+  - pin: GPIO21          # D3 <- GDO0
+    id: rf_transmitter
+    carrier_duty_percent: 100%
+    non_blocking: false
+    on_transmit:
+      then:
+        - cc1101.begin_tx
+    on_complete:
+      then:
+        - cc1101.begin_rx
+
+remote_receiver:
+  - pin: GPIO22          # D4 <- GDO2
+    dump: dooya
+    tolerance: 25%
+    filter: 100us
+    idle: 6ms            # between the 4.85 ms header and the 7.8 ms gap between frames
+
+script:
+  # Movement. button: 1 = up, 3 = down. The remote sends a second frame group (check = 15 - button).
+  - id: move
+    mode: queued
+    max_runs: 10
+    parameters:
+      remote_id: int
+      button: int
+    then:
+      - remote_transmitter.transmit_dooya:
+          transmitter_id: rf_transmitter
+          id: !lambda "return remote_id;"
+          channel: ${channel}
+          button: !lambda "return button;"
+          check: !lambda "return button;"
+          repeat: {times: "${tx_repeats}", wait_time: "${tx_wait}"}
+      - lambda: "delay(8);"   # deliberately blocking, so nothing gets between the two groups
+      - remote_transmitter.transmit_dooya:
+          transmitter_id: rf_transmitter
+          id: !lambda "return remote_id;"
+          channel: ${channel}
+          button: !lambda "return button;"
+          check: !lambda "return 15 - button;"
+          repeat: {times: "${tx_repeats}", wait_time: "${tx_wait}"}
+      - delay: 100ms
+
+  # The motors have no obstacle detection, so stop never waits behind queued movements
+  # and cancels the ones that have not been sent yet.
+  - id: halt
+    mode: queued
+    max_runs: 10
+    parameters:
+      remote_id: int
+    then:
+      - script.stop: move
+      - remote_transmitter.transmit_dooya:
+          transmitter_id: rf_transmitter
+          id: !lambda "return remote_id;"
+          channel: ${channel}
+          button: 5
+          check: 5
+          repeat: {times: "${tx_repeats}", wait_time: "${tx_wait}"}
+      - delay: 50ms
+
+cover:
+  - platform: template
+    device_id: dev_shutter
+    name: None
+    device_class: shutter
+    assumed_state: true
+    optimistic: true
+    open_action:
+      - script.execute: {id: move, remote_id: "${id_shutter}", button: 1}
+    close_action:
+      - script.execute: {id: move, remote_id: "${id_shutter}", button: 3}
+    stop_action:
+      - script.execute: {id: halt, remote_id: "${id_shutter}"}
+
+  # Heavy glass, no obstacle detection: keep it out of automations and group commands
+  - platform: template
+    device_id: dev_glass
+    name: None
+    device_class: window
+    assumed_state: true
+    optimistic: true
+    open_action:
+      - script.execute: {id: move, remote_id: "${id_glass}", button: 1}
+    close_action:
+      - script.execute: {id: move, remote_id: "${id_glass}", button: 3}
+    stop_action:
+      - script.execute: {id: halt, remote_id: "${id_glass}"}
