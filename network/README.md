@@ -9,6 +9,7 @@ The router is the core of this homelab: it terminates the WAN connection, runs t
 | Page | Covers |
 |---|---|
 | [`iot-segmentation.md`](iot-segmentation.md) | The IoT VLAN: what devices may reach, and how hard-coded DNS servers are caught |
+| [`ont-replacement.md`](ont-replacement.md) | Swapping the ISP's fibre ONT for one with a 2.5 GbE port, step by step |
 | [`cpu-affinity.md`](cpu-affinity.md) | Keeping packets on the fast cores and containers on the slow ones |
 | [`maintenance.md`](maintenance.md) | Safe updates, checks, backup, and an incident where ad blocking silently stopped |
 | [`scripts/`](scripts) | The scripts those pages refer to |
@@ -29,7 +30,7 @@ The router is the core of this homelab: it terminates the WAN connection, runs t
 
 ## 🌍 WAN — PPPoE Termination
 
-The router terminates the ISP connection directly over **PPPoE**, rather than leaving the ISP-supplied modem in router mode. The PPPoE session sits straight on the physical port, with no VLAN configured on the router side. This puts NAT, firewall and DNS entirely under my control instead of behind a second, opaque NAT layer.
+The router terminates the ISP connection directly over **PPPoE**, rather than leaving the ISP-supplied modem in router mode. The ONT in front of it only bridges. It is my own device instead of the ISP's, and it adds the ISP's VLAN tag, so the PPPoE session on the router runs untagged on the physical port. How that swap was done: [`ont-replacement.md`](ont-replacement.md). This puts NAT, firewall and DNS entirely under my control instead of behind a second, opaque NAT layer.
 
 Key decisions:
 

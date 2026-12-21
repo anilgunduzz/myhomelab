@@ -19,6 +19,7 @@ Every section answers three questions: **what** was built, **why** that approach
 | Layer | Technology | Status | What it delivers |
 |---|---|---|---|
 | 🌐 Router / Network OS | FriendlyWRT (NanoPi R6S) | ✅ Active | Full control over NAT, firewall, and routing instead of an opaque ISP-supplied device |
+| 🔌 Fibre ONT | V-SOL V2802RH (bridge) | ✅ Active | A 2.5 GbE link to the router instead of the 1 GbE port of the ISP-supplied device |
 | 🔗 DNS Chain | Dnsmasq → SmartDNS → DoH | ✅ Active | Encrypted, cached name resolution that is hard to bypass, for every client device — including devices connected remotely over VPN |
 | 🚫 Ad/Content Blocking | Adblock (OpenWrt) | ✅ Active | Network-wide filtering with zero client-side setup — covers phones, TVs, and IoT devices alike |
 | 📡 IoT Isolation | VLAN + firewall zone | ✅ Active | Smart devices reach the internet and a few router services, never the main LAN |
@@ -122,7 +123,7 @@ ARM isn't free of downsides, and this project ran into them:
 
 | Folder | Status | What's documented |
 |:---|:---:|---|
-| 🌐&nbsp;[`network/`](./network) | ✅&nbsp;Complete | The router: WAN termination, the layered DNS chain and why each layer exists, firewall zone design, QoS, kernel and boot&#8209;time tuning, and monitoring — with the reasoning and the measurable outcome for each decision. Separate pages on [IoT segmentation](./network/iot-segmentation.md), [CPU affinity](./network/cpu-affinity.md) and [maintenance](./network/maintenance.md). |
+| 🌐&nbsp;[`network/`](./network) | ✅&nbsp;Complete | The router: WAN termination, the layered DNS chain and why each layer exists, firewall zone design, QoS, kernel and boot&#8209;time tuning, and monitoring — with the reasoning and the measurable outcome for each decision. Separate pages on [replacing the ONT](./network/ont-replacement.md), [IoT segmentation](./network/iot-segmentation.md), [CPU affinity](./network/cpu-affinity.md) and [maintenance](./network/maintenance.md). |
 | 📦&nbsp;[`docker/`](./docker) | ✅&nbsp;Complete | The container stack (Home Assistant, MQTT, ESPHome, Matter, WUD), why host networking was chosen, the deliberate "notify, don't auto&#8209;update" policy — plus an honest backlog of known gaps. The [media stack](./docker/media-stack.md) has its own page. |
 | 🏡&nbsp;[`smart‑home/`](./smart-home) | 🚧&nbsp;In&nbsp;progress | RF&#8209;controlled roller blind automation: current progress, what's blocking, and the broader sensor/automation roadmap it's meant to be the foundation for. |
 | 📺&nbsp;[`tv/`](./tv) | ✅&nbsp;Complete | Debloating a 2016 Philips Android TV with [cleanyourtv](https://github.com/Gathin23/cleanyourtv): what was disabled and the evidence for each, what was deliberately kept, the safety process, and what it cost versus delivered. |
@@ -132,7 +133,7 @@ ARM isn't free of downsides, and this project ran into them:
 
 ## 🛠️ Technologies
 
-`OpenWrt/FriendlyWRT` · `nftables` · `VLAN` · `Dnsmasq` · `SmartDNS` · `DNS-over-HTTPS` · `Adblock` · `SQM/CAKE` · `Docker` · `WUD` · `Home Assistant` · `ESPHome` · `Matter` · `Mosquitto/MQTT` · `Jellyfin` · `qBittorrent` · `Kiwix` · `CC1101` · `Tailscale` · `CachyOS` · `KDE` · `Btrfs` · `Android TV` · `ADB`
+`OpenWrt/FriendlyWRT` · `nftables` · `VLAN` · `GPON` · `Dnsmasq` · `SmartDNS` · `DNS-over-HTTPS` · `Adblock` · `SQM/CAKE` · `Docker` · `WUD` · `Home Assistant` · `ESPHome` · `Matter` · `Mosquitto/MQTT` · `Jellyfin` · `qBittorrent` · `Kiwix` · `CC1101` · `Tailscale` · `CachyOS` · `KDE` · `Btrfs` · `Android TV` · `ADB`
 
 ---
 
