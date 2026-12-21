@@ -100,14 +100,14 @@ The router has no battery behind its clock. After a power loss it starts from th
 |---|---|
 | Network, firewall, DNS, SQM and VPN settings | Automatic (`/etc/config`) |
 | `rc.local`, crontab | Automatic |
-| `set-net-affinity.sh`, `pin-daemons.sh`, `media-guard.sh`, `90-media`, `fix-links.sh` | Listed by hand |
+| `set-net-affinity.sh`, `pin-daemons.sh`, `media-guard.sh`, `90-media`, `fix-links.sh`, `ha-backup-copy.sh` | Listed by hand |
 | `/etc/docker/daemon.json` | Listed by hand. Without it, an upgrade would bring back the public DNS servers |
 
 **Why the list matters:** `rc.local` and the crontab survive an upgrade on their own. Without the scripts they would keep calling files that no longer exist, and the tuning would disappear quietly.
 
 **Not covered by this backup:**
 
-- **Container data** in `/opt/docker`, including Home Assistant. This needs its own backup and is still open (see [`docker/`](../docker/README.md#-known-gaps--backlog)).
+- **Container data** in `/opt/docker`. Home Assistant has [its own backup](../docker/README.md#-home-assistant-backup); the other containers have none, but their settings are quick to rebuild.
 - **Disabled services.** A firmware upgrade can re-enable them.
 
 > 🔒 The archive contains the ISP login, VPN state and password hashes. Store it like a password, and never in a repository.
@@ -118,5 +118,6 @@ The router has no battery behind its clock. After a power loss it starts from th
 |---|---|
 | Boot | CPU governors, 15-second wait, DoH proxy restart, both affinity scripts, media guard |
 | Every 5 minutes | Both affinity scripts |
+| Daily, 06:00 | Copy of new Home Assistant backups to the external disk |
 | On disk connect or disconnect | Media guard ([`docker/media-stack.md`](../docker/media-stack.md)) |
 | By hand, after a `busybox` update | `fix-links.sh` |

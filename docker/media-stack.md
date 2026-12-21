@@ -64,6 +64,17 @@ logread | grep media-guard         # what the guard decided
 docker ps --format '{{.Names}}: {{.Status}}'
 ```
 
+## 🪟 Files that don't show up on a Windows PC
+
+The disk is also a network share. A file created **by the router itself** (a finished download, a backup copy) could stay invisible on a PC that had the folder open, even after a refresh. Reconnecting the network drive made it appear.
+
+The cause is SMB3 directory leases: the PC keeps the folder listing in memory and expects the server to announce changes. Samba announces changes made through the share, not changes made locally on the router. Since this disk is mostly written locally, the feature is switched off in the Samba template:
+
+```ini
+[global]
+    smb3 directory leases = no
+```
+
 ## 🧭 Open items
 
 - **Transcoding runs in software, on the small cores.** Hardware acceleration is off in Jellyfin and no video device is passed to the container, although the SoC has a video engine. Direct play is unaffected; a stream that needs converting would be slow.

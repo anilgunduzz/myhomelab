@@ -41,16 +41,16 @@ flowchart TD
 
 | Container | Image | Version | Role |
 |---|---|---|---|
-| 🏡 `homeassistant` | `home-assistant:stable` | 2026.7.3 | Automation engine & dashboard |
-| 📨 `mosquitto` | `eclipse-mosquitto` | 2.1.2 | MQTT message broker |
-| 🔧 `esphome` | `esphome/esphome:stable` | 2026.7.0 | ESP device compiler & dashboard |
-| 🔗 `matterjs-server` | `matterjs-server:stable` | 1.6.0 | Matter controller used by Home Assistant |
+| 🏡 `homeassistant` | `home-assistant:stable` | 2026.12.3 | Automation engine & dashboard |
+| 📨 `mosquitto` | `eclipse-mosquitto` | 2.1.4 | MQTT message broker |
+| 🔧 `esphome` | `esphome/esphome:stable` | 2026.12.2 | ESP device compiler & dashboard |
+| 🔗 `matterjs-server` | `matterjs-server:stable` | 1.6.2 | Matter controller used by Home Assistant |
 | 🔄 `wud` | `getwud/wud` | 8.3.0 | Container update monitoring |
 | 🎞️ `jellyfin` | `jellyfin/jellyfin` | 12.4 | Media server |
 | ⬇️ `qbittorrent` | `linuxserver/qbittorrent` | 5.3.0 | Downloads |
-| 📚 `kiwix` | `kiwix/kiwix-serve` | – | Offline wikis, manuals and maps |
+| 📚 `kiwix` | `kiwix/kiwix-serve` | 3.8.2 | Offline wikis, manuals and maps |
 
-*Versions as running on 2026-12-21. WUD reported updates for Home Assistant, ESPHome and the Matter server on that day.*
+*Versions as running on 2026-12-21, with no updates pending. They were read from the applications, not from the container labels: when WUD updates a container it recreates it with the old labels, so `docker inspect` still showed the July version of Home Assistant after the update.*
 
 ---
 
@@ -136,11 +136,34 @@ Six of the eight containers use `restart: unless-stopped`. **Result:** the stack
 
 ---
 
+## 💾 Home Assistant Backup
+
+Until December 2026 there was no backup at all. A failed eMMC would have meant rebuilding automations, history and device pairings by hand.
+
+```mermaid
+flowchart LR
+    HA["🏡 Home Assistant<br/>weekly, encrypted"] --> E["💾 eMMC<br/>last 3"]
+    E -->|"daily check,<br/>copy and compare"| D["💽 External disk<br/>last 8"]
+    HA -.->|planned| C["☁️ Off-site copy"]
+
+    style HA fill:#41BDF5,color:#fff
+    style C fill:#555,color:#fff
+```
+
+- **Home Assistant's own scheduler makes the backup**, weekly, with settings and history. Weekly is enough here because the configuration rarely changes. A manual backup before each update and after pairing a new device covers the rest.
+- **[`scripts/ha-backup-copy.sh`](scripts/ha-backup-copy.sh) copies it to the external disk.** Home Assistant could write there directly, but then a missing disk would mean no backup. This way the first copy never depends on the disk.
+- **The script runs daily although backups are weekly**, so manual backups are picked up the next morning. It skips files that are still being written, compares each copy with the original, and does nothing if the disk is not mounted.
+- **The encryption key is kept away from the backups.** Without it they cannot be restored; stored next to them, the encryption would be pointless.
+
+**Still open:** both copies are in the same room, so an off-site location comes next. A restore has not been tested yet, and until it has, this is a backup on trust.
+
+---
+
 ## 🧭 Known Gaps & Backlog
 
 Documenting a homelab honestly means documenting what isn't finished. These are real, identified issues in the current stack, listed with the benefit closing each one would deliver:
 
-- **Home Assistant has no backup.** The router backup does not include `/opt/docker`, and no Home Assistant backup archive exists on the host. Losing the eMMC would mean rebuilding automations, history and device pairings by hand. A scheduled backup stored on another device is the most valuable item on this list.
+- **No off-site copy of the Home Assistant backup, and no tested restore.** See [the section above](#-home-assistant-backup).
 - **No log rotation is configured.** All containers use the default `json-file` logging driver with no `max-size` or `max-file` limits, so logs can grow without bound. In practice they are small so far (the largest is about 1.4 MB), which makes this a cheap precaution rather than an emergency. A daemon-wide default in `daemon.json` covers it, and applies to containers created afterwards.
 - **No memory limits.** CPU use is confined to the small cores, but nothing limits memory. A runaway process could starve the host — which is not just a NAS, but the router handling all network traffic. Bounding Home Assistant's memory in particular is the highest-value change here.
 - **Health checks are incomplete.** ESPHome, Jellyfin, the Matter server and WUD ship one in their image. Home Assistant, Mosquitto, qBittorrent and Kiwix have none, so a hung-but-running service there goes unnoticed. Docker only *reports* health; it does not restart an unhealthy container by itself.
@@ -154,6 +177,7 @@ Documenting a homelab honestly means documenting what isn't finished. These are 
 
 - **Home Assistant updates are detected again.** The container used to run from a raw image digest, which gave WUD nothing to compare. It now uses the `stable` tag, and WUD reports new releases.
 - **Containers use the filtered DNS chain.** `daemon.json` came with two public resolvers, and every container got them, even with host networking. Container lookups left the network unencrypted and skipped the blocklist: a name blocked for every LAN device still resolved inside the Home Assistant container. `dns` now points at the router's own resolver. Verified afterwards inside all eight containers, and with a packet capture on the WAN side. Restarting Docker for this change had a side effect worth knowing, described in [`network/maintenance.md`](../network/maintenance.md#after-restarting-docker-by-hand).
+- **Home Assistant is backed up** every week, with a second copy on the external disk.
 
 ---
 
