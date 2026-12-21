@@ -1,0 +1,16 @@
+# Hotplug handler for the media HDD.
+# Runs after block-mount's 10-mount handler has mounted the disk.
+if [ "$DEVTYPE" = "partition" ]; then
+    case "$ACTION" in
+        add)
+            /usr/bin/media-guard.sh &
+            ;;
+        remove)
+            # Stop containers if the HDD mount is gone or belonged to the removed device
+            if ! grep -qs " /mnt/data " /proc/mounts || grep -qs "^/dev/$DEVNAME /mnt/data " /proc/mounts; then
+                logger -t media-guard "HDD removed, stopping media containers"
+                /usr/bin/docker stop qbittorrent jellyfin >/dev/null 2>&1 &
+            fi
+            ;;
+    esac
+fi

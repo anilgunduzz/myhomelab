@@ -36,6 +36,15 @@ flowchart LR
 - ⬜ **Home Assistant integration** — not started. Once transmit is reliable, the next step is exposing the blinds as `cover` entities.
 - ⬜ **Automations** — scheduling, sunlight-based control, presence-based control. Depends on everything above.
 
+## 🌐 The Platform Underneath
+
+Two pieces the roadmap below depends on are already in place:
+
+- **An isolated IoT network.** Smart devices join their own VLAN, where they can reach the internet and a few router services but nothing on the main LAN. Home Assistant runs on the router and can reach them directly. Design: [`network/iot-segmentation.md`](../network/iot-segmentation.md).
+- **A Matter controller.** It runs as a container next to Home Assistant, so Matter devices can be added and controlled locally, without a vendor hub. Details: [`docker/README.md`](../docker/README.md#-matter-server).
+
+New devices should join the IoT network from the start. Moving them later means pairing them again.
+
 ## 📋 Planned Next Steps
 
 1. **Get reliable RF transmit working** from the CC1101/ESPHome side — likely a matter of matching timing and modulation parameters to what the remotes actually send, rather than replaying captured bytes verbatim. *Benefit:* this is the gate everything else depends on; until it works, the blinds remain manual-only.
@@ -63,4 +72,4 @@ None of this is built yet — it's included here to be transparent about directi
 
 ## 🛠️ Stack (so far)
 
-`ESPHome` `CC1101` `ESP8266` `Sonoff RF Bridge R2` `Portisch firmware` `Home Assistant` (planned)
+`ESPHome` `CC1101` `ESP8266` `Sonoff RF Bridge R2` `Portisch firmware` `Matter` `Home Assistant` (cover entity planned)
