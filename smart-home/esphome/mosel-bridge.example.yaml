@@ -152,15 +152,17 @@ cover:
       - script.execute: {id: halt, remote_id: "${id_shutter}"}
 
   # Heavy glass, no obstacle detection: keep it out of automations and group commands
+  # The glass rises to close and sinks to open, so open = down (3) and close = up (1).
+  # device_class door: Home Assistant would draw a misleading up arrow for opening a window.
   - platform: template
     device_id: dev_glass
     name: None
-    device_class: window
+    device_class: door
     assumed_state: true
     optimistic: true
     open_action:
-      - script.execute: {id: move, remote_id: "${id_glass}", button: 1}
-    close_action:
       - script.execute: {id: move, remote_id: "${id_glass}", button: 3}
+    close_action:
+      - script.execute: {id: move, remote_id: "${id_glass}", button: 1}
     stop_action:
       - script.execute: {id: halt, remote_id: "${id_glass}"}
