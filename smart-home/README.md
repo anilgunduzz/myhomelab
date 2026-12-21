@@ -85,6 +85,15 @@ Smaller, USB-C, and a newer chip. Two settings mattered:
 
 One wiring rule applies to every CC1101 project: **the chip accepts transmit data only on GDO0**. GDO2 can only be used for receiving.
 
+### 6. Moving it to the IoT network and locking it down
+
+| Step | Why | What to know |
+|---|---|---|
+| Join the IoT Wi-Fi | The bridge has no reason to reach the main LAN | For the first upload, the main Wi-Fi stayed in the config as a lower-priority fallback, so a mistyped password could not strand the board. It was removed once the new network worked |
+| Fixed DHCP address | Home Assistant did not find the bridge on its own on the other subnet, so it needs an address that does not change | The integration's **Reconfigure** option changes the address and keeps all entities |
+| API encryption key | Only a client with the key can move the blinds | Verified: a connection without the key is refused |
+| OTA password | Uploading new firmware needs more than network access | Both values live in ESPHome's `secrets.yaml`, not in this repo |
+
 ## ⚠️ Safety Choices
 
 The motors have no obstacle detection, and one of them moves a heavy glass panel.
@@ -95,7 +104,7 @@ The motors have no obstacle detection, and one of them moves a heavy glass panel
 
 ## 🌐 The Platform Underneath
 
-- **An isolated IoT network** is available for smart devices. Design: [`network/iot-segmentation.md`](../network/iot-segmentation.md).
+- **The bridge lives on the isolated IoT network**, where it cannot reach the main LAN. Home Assistant runs on the router and connects to it directly. Design: [`network/iot-segmentation.md`](../network/iot-segmentation.md).
 - **A Matter controller** runs next to Home Assistant, so Matter devices can be added and controlled locally. Details: [`docker/README.md`](../docker/README.md#-matter-server).
 
 ## 📋 Possible Next Steps

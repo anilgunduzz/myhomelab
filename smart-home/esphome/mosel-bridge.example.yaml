@@ -39,9 +39,14 @@ esp32:
     type: esp-idf
 
 logger:
+# This device moves motors, so do not leave it open to the whole network.
+# api_key: 32 random bytes in base64, e.g. `openssl rand -base64 32`
 api:
+  encryption:
+    key: !secret api_key
 ota:
   - platform: esphome
+    password: !secret ota_password
 
 wifi:
   ssid: !secret wifi_ssid
