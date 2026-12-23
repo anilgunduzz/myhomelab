@@ -22,7 +22,7 @@ Every section answers three questions: **what** was built, **why** that approach
 | 🔌 Fibre ONT | V-SOL V2802RH (bridge) | ✅ Active | A 2.5 GbE link to the router instead of the 1 GbE port of the ISP-supplied device |
 | 🔗 DNS Chain | Dnsmasq → SmartDNS → DoH | ✅ Active | Encrypted, cached name resolution that is hard to bypass, for every client device — including devices connected remotely over VPN |
 | 🚫 Ad/Content Blocking | Adblock (OpenWrt) | ✅ Active | Network-wide filtering with zero client-side setup — covers phones, TVs, and IoT devices alike |
-| 📡 IoT Isolation | VLAN + firewall zone | ✅ Active | Smart devices reach the internet and a few router services, never the main LAN |
+| 📡 IoT Isolation | VLAN + firewall zone | ✅ Active | Smart devices reach a few router services, never the main LAN. Internet is off by default, with a per-device allowlist for those that need a vendor cloud |
 | 🚦 QoS | SQM / CAKE | ✅ Active | Latency stays usable during heavy uploads; video calls and gaming no longer degrade |
 | 📦 Container Management | Docker + WUD | ✅ Active | Update visibility across the stack without surrendering control to unattended auto-updates |
 | 🎬 Media | Jellyfin + qBittorrent + Kiwix | ✅ Active | Local media and offline reference material, started only when their disk is really there |

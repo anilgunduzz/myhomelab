@@ -8,7 +8,7 @@ The router is the core of this homelab: it terminates the WAN connection, runs t
 
 | Page | Covers |
 |---|---|
-| [`iot-segmentation.md`](iot-segmentation.md) | The IoT VLAN: what devices may reach, and how hard-coded DNS servers are caught |
+| [`iot-segmentation.md`](iot-segmentation.md) | The IoT VLAN: what devices may reach, the per-device internet allowlist, and how hard-coded DNS and time servers are caught |
 | [`ont-replacement.md`](ont-replacement.md) | Swapping the ISP's fibre ONT for one with a 2.5 GbE port, step by step |
 | [`cpu-affinity.md`](cpu-affinity.md) | Keeping packets on the fast cores and containers on the slow ones |
 | [`maintenance.md`](maintenance.md) | Safe updates, checks, backup, and an incident where ad blocking silently stopped |
@@ -122,7 +122,7 @@ flowchart TD
     LAN -->|forwarding| WAN
     TS -->|forwarding| WAN
     TS -->|forwarding| LAN
-    IOT -->|IPv4 only| WAN
+    IOT -->|listed devices only<br/>TCP 443| WAN
 
     style WAN fill:#c0392b,color:#fff
     style LAN fill:#1D3660,color:#fff
@@ -133,7 +133,7 @@ flowchart TD
 
 - **Deny by default**: global policy is `input REJECT` / `forward REJECT`, with `synflood_protect` and `drop_invalid` enabled. The WAN zone specifically overrides input to **`DROP`** rather than `REJECT` — the router stays silent to unsolicited probes instead of advertising its presence with an ICMP rejection.
 - **`fullcone4` / `fullcone6` NAT** on WAN instead of the default symmetric NAT. Symmetric NAT breaks peer-to-peer NAT traversal and forces traffic through relay servers. **Result:** VoIP calls, game consoles, and WebRTC connections establish directly rather than being relayed, which removes both the added latency and the dependency on a third party's relay infrastructure.
-- **An `iot` zone** on its own VLAN, with input and forwarding rejected and only a handful of named router services allowed. Design and reasoning: [`iot-segmentation.md`](iot-segmentation.md).
+- **An `iot` zone** on its own VLAN, with input and forwarding rejected and only a handful of named router services allowed. Internet access is blocked by default; devices that depend on a vendor cloud are listed one by one and get HTTPS only. Design and reasoning: [`iot-segmentation.md`](iot-segmentation.md).
 - **A `docker` zone exists, but it does not contain anything today.** It covers Docker's bridge interface, while every container here uses host networking and therefore shares the router's own network stack. The `blocked_interfaces` option in the OpenWrt Docker package has no effect either: this setup points to its own `daemon.json`, and in that case the package skips its firewall rules. An earlier version of this page described the zone as containment for a compromised container. It is not; that protection would require bridge networking.
 - **A dedicated `tailscale` zone** bound directly to the `tailscale0` device, with its own masquerade and `mtu_fix`, plus explicit forwarding rules to both `lan` and `wan`. This is what lets remote tailnet devices reach local LAN services *and* route their general internet traffic out through this router (exit-node behaviour) — the `mtu_fix` matters because WireGuard's encapsulation overhead otherwise causes the same PMTU black-holing described in the WAN section. Access to the **router itself** is rejected by default, with a short allowlist of services.
 - **Inbound allowances are kept to the functional minimum**: DHCP renewal, ping, IGMP, and a rate-limited set of ICMPv6 types. The stock IPSec passthrough rules are disabled. The ICMPv6 rules are not optional decoration — IPv6 depends on ICMPv6 for neighbour discovery and PMTU discovery, so blanket-blocking ICMP (a common instinct) breaks IPv6 entirely. **Result:** a minimal attack surface that still leaves the protocols the network actually needs functioning correctly.

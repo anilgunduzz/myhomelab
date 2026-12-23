@@ -104,7 +104,7 @@ The motors have no obstacle detection, and one of them moves a heavy glass panel
 
 ## 🌐 The Platform Underneath
 
-- **The bridge lives on the isolated IoT network**, where it cannot reach the main LAN. Home Assistant runs on the router and connects to it directly. Design: [`network/iot-segmentation.md`](../network/iot-segmentation.md).
+- **The bridge lives on the isolated IoT network**, where it cannot reach the main LAN or the internet. Home Assistant runs on the router and connects to it directly. Design: [`network/iot-segmentation.md`](../network/iot-segmentation.md).
 - **A Matter controller** runs next to Home Assistant, so Matter devices can be added and controlled locally. Details: [`docker/README.md`](../docker/README.md#-matter-server).
 
 ## 📋 Possible Next Steps
